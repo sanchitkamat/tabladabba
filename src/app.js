@@ -4,12 +4,13 @@ import { Mic } from './mic.js';
 import { Transport, Judge, sideOf } from './play.js';
 import { BOLS, TAALS, canon, label, strokes, parse } from './bols.js';
 import { LESSONS } from './lessons.js';
+import { openGuru } from './guru.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)], perf = () => performance.now() / 1000, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ic = n => `<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`, calm = matchMedia('(prefers-reduced-motion:reduce)').matches, small = matchMedia('(max-width:860px)');
 const store = (() => { let d = {}; try { d = JSON.parse(localStorage.getItem('tabladabba') || '{}'); } catch { } d.stars ||= {}; return { d, save() { try { localStorage.setItem('tabladabba', JSON.stringify(d)); } catch { } } }; })();
 const sound = new Sound(), tp = new Transport(sound), mic = new Mic(sound); sound.kit = store.d.kit || 'tabla';
-let stage = null, act = {}, slots = {}, room = null, holdSilent = 0;
+let guru = null, stage = null, act = {}, slots = {}, room = null, holdSilent = 0;
 
 const KEYS = { f: 'ghe', d: 'ka', j: 'na', k: 'tin', l: 'te', ';': 'tun' }, KEYS_L = { j: 'ghe', k: 'ka', f: 'na', d: 'tin', s: 'te', a: 'tun' };
 const keymap = () => store.d.lefty ? KEYS_L : KEYS, keyOf = st => Object.entries(keymap()).find(e => e[1] === st)?.[0].toUpperCase();
@@ -61,7 +62,7 @@ function hush() { tp.stop(); timers.forEach(clearTimeout); timers.clear(); stage
 
 /* ---------- lesson room ---------- */
 function setRoom(on, cls = '') {
-  sound.kit = store.d.kit || 'tabla'; hush(); act = {}; $('#room').hidden = !on; document.body.classList.toggle('in-room', on); $('#room').className = cls; $('#lane').hidden = true; call(''); stage?.zone([]); if (stage) stage.only = null; if (!on) sound.drone(false); if (mic.probe) { mic.probe = null; if (!mic.cal) mic.stop(); } if (stage) stage.press = 0;
+  guru?.close(); guru = null; sound.kit = store.d.kit || 'tabla'; hush(); act = {}; $('#room').hidden = !on; document.body.classList.toggle('in-room', on); $('#room').className = cls; $('#lane').hidden = true; call(''); stage?.zone([]); if (stage) stage.only = null; if (!on) sound.drone(false); if (mic.probe) { mic.probe = null; if (!mic.cal) mic.stop(); } if (stage) stage.press = 0;
 }
 const call = (t, num) => { const c = $('#call'); c.textContent = t; c.classList.remove('go'); c.classList.toggle('num', !!num); if (t) { void c.offsetWidth; c.classList.add('go'); } };
 const hands = (on, only) => { if (stage) { stage.p.hand.to = on ? 1 : 0; stage.only = only || null; } };
@@ -199,6 +200,10 @@ function openCheck() {
   $$('[data-s]', P).forEach(b => b.onclick = () => { side = b.dataset.s; L = []; $$('[data-s]', P).forEach(x => x.setAttribute('aria-pressed', x === b)); draw(); });
   $('#ck').onclick = async () => { const own = !mic.on; if (mic.probe) { mic.probe = null; if (own || !mic.cal) mic.stop(); $('#ck').innerHTML = `${ic('mic')}Start listening`; return; } try { await mic.start(); } catch { $('#vp').textContent = 'The microphone is blocked or missing. Allow it in your browser’s site settings, then try again.'; return; } if (!$('#ck')) { mic.stop(); return; } L = []; $('#ck').innerHTML = `${ic('stop')}Stop`; mic.probe = r => { L = [...L, r].slice(-7); draw(); stage?.cue(side === 'b' ? 'ghe' : 'na', perf(), { soon: true, glyph: false }); }; };
 }
+function openGuruRoom() {
+  room = null; setRoom(true, 'guru'); $('#rtitle').textContent = 'Guru mode'; $('#rdots').innerHTML = ''; $('#handsbtn').hidden = true; document.title = 'Guru mode | TablaDabba'; stage?.build('play'); hands(true); act = { free: 1 }; pads([]); gck = '';
+  guru = openGuru({ $, $$, ic, say, sound, mic, store, stage: () => stage, hush, demo, hands, tok, mark, practised });
+}
 const med = a => a.length ? [...a].sort((x, y) => x - y)[a.length >> 1] : 0;
 
 /* ---------- riyaaz ---------- */
@@ -264,13 +269,13 @@ function silent(now) { if (calm || hearing || tp.playing || now < holdSilent || 
 /* ---------- input ---------- */
 document.addEventListener('pointerdown', e => {
   const p = e.target.closest?.('.pad'); if (p) { e.preventDefault(); return strike(p.dataset.st.split('+'), 'pad', e); }
-  const s = e.target.closest?.('.slot'); if (s && stage) { const st = stage.pick(e.clientX, e.clientY); if (st) { if (s.dataset.slot === 'room') e.preventDefault(); strike([st], 'tap', e); } }
+  const s = e.target.closest?.('.slot'); if (s && stage && !guru) { const st = stage.pick(e.clientX, e.clientY); if (st) { if (s.dataset.slot === 'room') e.preventDefault(); strike([st], 'tap', e); } }
 });
 $('#pads').addEventListener('click', e => { const p = e.target.closest('.pad'); if (p && e.detail === 0) strike(p.dataset.st.split('+'), 'pad'); });
 document.addEventListener('touchmove', e => { if (e.target.closest?.('[data-slot=room],.pad')) e.preventDefault(); }, { passive: false });
 addEventListener('keydown', e => {
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || dlg.open || /TEXTAREA|SELECT/.test(e.target.tagName)) return; const k = e.key.toLowerCase(), st = keymap()[k];
-  if (st) { strike([st], 'key', e); return; }
+  if (st && !guru) { strike([st], 'key', e); return; }
   if (k === 'g') { strike(['ghe'], 'key', e); setTimeout(swoop, 70); act.bend?.(); return; }
   if (k === ' ' && room && $('.pad[data-st=clap]')) { e.preventDefault(); strike(['clap'], 'key', e); } else if (k === ' ' && act.toggle && !/BUTTON|A|INPUT/.test(e.target.tagName)) { e.preventDefault(); act.toggle(); }
 });
@@ -282,8 +287,8 @@ const lefty = $('#lefty'); lefty.checked = !!store.d.lefty; const applyLefty = (
 /* ---------- routes ---------- */
 let was = null, scrollY0 = 0;
 function route() {
-  const h = decodeURI(location.hash), m = h.match(/^#\/(lesson|riyaaz|bols|daily|check)\/?([\w-]*)\/?(.*)$/); if (!was || was === 'home') scrollY0 = scrollY; stopHear();
-  if (m) { was = m[1]; if (m[1] === 'lesson') openLesson(m[2]); else if (m[1] === 'bols') openBols(); else if (m[1] === 'daily') openLesson(daily()); else if (m[1] === 'check') openCheck(); else { let tx = m[3]; try { tx = decodeURIComponent(tx); } catch { } openRiyaaz(m[2] || undefined, tx.slice(0, 600)); } scrollTo(0, 0); return; }
+  const h = decodeURI(location.hash), m = h.match(/^#\/(lesson|riyaaz|bols|daily|check|guru)\/?([\w-]*)\/?(.*)$/); if (!was || was === 'home') scrollY0 = scrollY; stopHear();
+  if (m) { was = m[1]; if (m[1] === 'lesson') openLesson(m[2]); else if (m[1] === 'bols') openBols(); else if (m[1] === 'daily') openLesson(daily()); else if (m[1] === 'check') openCheck(); else if (m[1] === 'guru') openGuruRoom(); else { let tx = m[3]; try { tx = decodeURIComponent(tx); } catch { } openRiyaaz(m[2] || undefined, tx.slice(0, 600)); } scrollTo(0, 0); return; }
   const back = was && was !== 'home'; was = 'home'; room = null; setRoom(false); document.title = 'TablaDabba: learn tabla on takeaway dabbas'; holdSilent = 0; view.snap = true;
   if (back) { const id = h.slice(1); const el = id && !id.startsWith('/') && document.getElementById(id); document.documentElement.style.scrollBehavior = 'auto'; el ? el.scrollIntoView() : scrollTo(0, h === '#/' ? 0 : scrollY0); document.documentElement.style.scrollBehavior = ''; }
 }
@@ -294,6 +299,7 @@ const cv = $('#stage'), bg = $('#bg'), view = { snap: true }; let dpr = Math.min
 $$('[data-slot]').forEach(s => slots[s.dataset.slot] = s); const stepsEl = $$('.step'), buildEl = $('.build');
 const rect = el => { const r = el.getBoundingClientRect(), W = cv.clientWidth, H = cv.clientHeight; return { cx: (r.left + r.width / 2) / W, cy: (r.top + r.height / 2) / H, cw: r.width / W, ch: r.height / H }; }, mix = (a, b, m) => a + (b - a) * m, ez = x => x * x * (3 - 2 * x);
 const GREEN = [15, 61, 46], HALDI = [246, 181, 30];
+let fc = 0, gdt = 0, gwake = 0, gck = '';
 function frame(ms) {
   requestAnimationFrame(frame); const now = ms / 1000, dt = now - last; last = now; if (document.hidden) return; act.frame?.(); scope(now); if (!stage) return;
   const W = cv.clientWidth, H = cv.clientHeight, key = W + 'x' + H + '@' + dpr; if (key !== size) { size = key; stage.size(W, H, dpr); }
@@ -306,6 +312,8 @@ function frame(ms) {
   } else { r = rect(slots.room); const cs = 'rgb(15,61,46)'; if (bg._c !== cs) bg.style.background = bg._c = cs; look = { az: 0, el: .92, W: small.matches ? 5.15 : 4.75, Hh: 3.5, y: .92 }; }
   if (view.snap) { stage.look({ ...r, ...look }, true); view.snap = false; } else { Object.assign(stage.view, r); stage.look({ ...r, ...look }); }
   if (cv.style.visibility !== (vis ? '' : 'hidden')) cv.style.visibility = vis ? '' : 'hidden'; if (!vis) return;
+  if (guru) { const q = slots.room.getBoundingClientRect(); stage.clip = [q.left, H - q.bottom, q.width, q.height]; fc = (fc + 1) % 2; gdt += dt; const ck = stage.clip.map(Math.round).join() + size; if (tp.playing || stage.hits.length || ck !== gck) { gwake = now + 1.6; gck = ck; } if (fc || now > gwake) return; // the tracker needs the processor more than the example hands do
+    stage.update(perf(), Math.min(.05, gdt)); gdt = 0; stage.render(); return; } stage.clip = null;
   stage.update(perf(), dt); stage.render(); slow = slow * .95 + dt * .05; if (slow > .034 && dpr > .75 && now > 3) { dpr = Math.max(.75, dpr * .8); slow = .016; }
 }
 // two decaying waves: the big dabba is slow and wide, the small one quick and tight
@@ -322,4 +330,4 @@ const sc = $('#scope'), sx = sc.getContext('2d'); function scope(now) {
   if (deep) route(); holdSilent = perf() + 1.2; document.body.dataset.ready = 1;
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
 })();
-if (/[?&]test/.test(location.search)) window.__td = { sound, tp, mic, get stage() { return stage; }, get act() { return act; }, get room() { return room; }, strike, Judge, parse, store, go: h => { location.hash = h; }, LESSONS, TAALS };
+if (/[?&]test/.test(location.search)) window.__td = { get guru() { return guru; }, sound, tp, mic, get stage() { return stage; }, get act() { return act; }, get room() { return room; }, strike, Judge, parse, store, go: h => { location.hash = h; }, LESSONS, TAALS };

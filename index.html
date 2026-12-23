@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self' blob: data:">
 <title>TablaDabba: learn tabla on takeaway dabbas</title>
 <meta name="description" content="Turn two empty takeaway dabbas into a tabla, then learn Na, Ghe, Dha and your first three taals with 3D hands, videos and a page that listens to you play.">
 <meta name="theme-color" content="#0f3d2e">
@@ -27,7 +28,7 @@
 <a class="skip" href="#lessons">Skip to lessons</a>
 
 <main id="home">
-  <header class="nav"><a class="brand" href="#/" aria-label="TablaDabba home">TablaDabba</a><nav aria-label="Main"><a href="#build">Build</a><a href="#watch">Watch</a><a href="#lessons">Lessons</a><a href="#/riyaaz">Practice</a></nav></header>
+  <header class="nav"><a class="brand" href="#/" aria-label="TablaDabba home">TablaDabba</a><nav aria-label="Main"><a href="#build">Build</a><a href="#watch">Watch</a><a href="#lessons">Lessons</a><a href="#/riyaaz">Practice</a><a href="#/guru">Guru</a></nav></header>
 
   <section class="hero" aria-labelledby="h1">
     <div class="hero-copy">
@@ -88,8 +89,16 @@
     <div id="menulist"></div>
   </section>
 
+  <section class="eyes" aria-labelledby="he">
+    <div><h2 id="he">Guru mode checks your hands</h2>
+    <p>Prop your phone in front of your dabbas and play. The camera follows your fingers, the mic hears the stroke, and you find out which bol you really played.</p>
+    <p>If it’s wrong you get one thing to fix, like “you hit too far in, move out to the rim”, with a freeze-frame of your own hand. Nothing leaves your device.</p>
+    <a class="btn" href="#/guru">Start guru mode</a></div>
+    <img src="assets/guru.jpg" width="1200" height="800" alt="Two hands on a pair of taped dabbas, with a tracking skeleton drawn over the fingers and the target rim glowing yellow" loading="lazy">
+  </section>
+
   <section class="listen" aria-labelledby="hm">
-    <div><h2 id="hm">Play the real ones. The page listens.</h2>
+    <div><h2 id="hm">Lessons can hear you too</h2>
     <p>Put your phone or laptop next to your dabbas and turn on listening. It learns what your two dabbas sound like from four hits each, then scores your timing in every lesson.</p>
     <p>It knows small from big. It can’t tell Na from Tin, so trust your ears for that. The sound stays on your device.</p>
     <button class="btn white" type="button" data-mic><svg class="ic"><use href="#i-mic"/></svg><span>Set up listening</span></button> <a class="btn ghost" href="#/check">Check my dabba’s sound</a></div>
@@ -120,6 +129,7 @@
 <section id="room" hidden aria-live="off">
   <header class="bar"><a class="icon" href="#/" id="leave" aria-label="Back to the menu"><svg class="ic"><use href="#i-back"/></svg></a><div class="bar-t"><b id="rtitle"></b><span id="rdots"></span></div>
     <div class="bar-c"><button type="button" class="chip" id="kit" title="Switch the drum sound"></button><button type="button" class="chip" id="handsbtn" aria-pressed="false">Show hands</button><button type="button" class="chip" data-mic id="micbtn" aria-pressed="false"><svg class="ic"><use href="#i-mic"/></svg><span>Real dabbas</span></button></div></header>
+  <div class="cam off" id="cam" hidden><video id="camv" playsinline muted></video><canvas id="camo"></canvas></div>
   <div class="panel" id="panel"></div>
   <div class="slot" data-slot="room"><div class="call" id="call" aria-live="assertive"></div></div>
   <div class="deck"><div class="lane" id="lane" hidden></div><div class="pads" id="pads"></div></div>

@@ -34,11 +34,12 @@ export class Mic {
     const top = Math.max(...pts.map(p => p[1])), i0 = pts.findIndex(p => p[1] === top); let use = []; for (let i = i0; i < pts.length && pts[i][1] > top - 26; i++) use.push(pts[i]); if (use.length < 3) use = pts.slice(i0, i0 + 3); const n = use.length, mx = use.reduce((s, p) => s + p[0], 0) / n, my = use.reduce((s, p) => s + p[1], 0) / n, sl = use.reduce((s, p) => s + (p[0] - mx) * (p[1] - my), 0) / (use.reduce((s, p) => s + (p[0] - mx) ** 2, 0) || 1); return { f, r: Math.max(.02, Math.min(2, sl < -1 ? -60 / sl : 2)) };
   }
   feed(x, tEnd) {
-    const H = 64, sr = this.sr; if (this.probe) { if (this.long) { this.long.push(...x); if (this.long.length > sr * .42) { const l = this.long; this.long = null; this.probe(this.measure(l, sr)); } } }
+    const H = 64, sr = this.sr; if (this.coach) { if (this.rec) { this.rec.x.push(...x); if (this.rec.x.length >= sr * .14) this.endRec(); } else { this.quiet = [...(this.quiet || []), ...x].slice(-Math.round(sr * .14)); if (this.quiet.length >= sr * .13 && this.level < .02) this.room = this.quiet; } }
+    if (this.probe) { if (this.long) { this.long.push(...x); if (this.long.length > sr * .42) { const l = this.long; this.long = null; this.probe(this.measure(l, sr)); } } }
     for (let o = 0; o < x.length; o += H) {
       let e = 0; for (let i = o; i < o + H; i++) e += x[i] * x[i]; e = Math.sqrt(e / H); const t = tEnd - (x.length - o) / sr; this.level = Math.max(e, this.level * .97);
       if (this.pend) { this.pend.x.push(...x.subarray(o, o + H)); this.pend.pk = Math.max(this.pend.pk, e); if (this.pend.x.length >= N * .75) { const p = this.pend; this.pend = null; this.emit(p); } }
-      else if (e > (this.min || .012) && e > this.slow * 3.5 && t - this.last > .085) { this.last = t; if (this.probe && !this.long) this.long = [...x.subarray(o)]; this.pend = { t, x: [...x.subarray(o, o + H)], pk: e }; }
+      else if (e > (this.min || .012) && e > this.slow * 3.5 && t - this.last > .085) { this.last = t; if (this.coach) { const cut = this.rec; if (cut) { cut.x.length = Math.max(0, cut.x.length - (x.length - o)); this.endRec(); } this.rec = { t, x: [...x.subarray(o)] }; this.quiet = []; } if (this.probe && !this.long) this.long = [...x.subarray(o)]; this.pend = { t, x: [...x.subarray(o, o + H)], pk: e }; }
       this.slow += (e - this.slow) * (e > this.slow ? .02 : .06);
     }
   }
@@ -47,6 +48,7 @@ export class Mic {
     if (this.cal) { const { d, b } = this.cal, both = norm(d.map((x, i) => x + b[i])), r = [['d', dist(v, d)], ['b', dist(v, b)], ['both', dist(v, both) * 1.05]].sort((a, z) => a[1] - z[1]); side = r[0][0]; }
     this.onhit?.({ t: p.t, side, v, pk: p.pk });
   }
+  endRec() { const r = this.rec; this.rec = null; if (r.x.length > this.sr * .03) this.coach?.({ t: r.t, x: r.x.slice(0, Math.round(this.sr * .14)) }); }
   // collect n hits, then resolve with their average colour
   learn(n, tick) { return new Promise(res => { const l = [], pk = []; this.onhit = h => { l.push(h.v); pk.push(h.pk); tick(l.length); if (l.length >= n) { this.onhit = null; res({ v: norm(mean(l)), pk: Math.min(...pk) }); } }; }); }
   setCal(d, b) { this.cal = { d: d.v, b: b.v }; this.min = Math.max(.006, Math.min(d.pk, b.pk) * .3); this.sep = dist(d.v, b.v); return this.sep; }

@@ -267,5 +267,5 @@ export class Stage {
     const V = this.view, W = this.w, H = this.h, tan = Math.tan(this.cam.fov * Math.PI / 360), dist = Math.max(H * V.W / (2 * tan * V.cw * W), V.Hh / (2 * tan * V.ch));
     this.world.scale.x = this.lefty ? -1 : 1; const c = this.cam; c.aspect = W / H; c.position.set(Math.sin(V.az) * Math.cos(V.el) * dist, V.y + Math.sin(V.el) * dist, Math.cos(V.az) * Math.cos(V.el) * dist); c.lookAt(0, V.y, 0); c.far = dist + 30; c.setViewOffset(W, H, W * (.5 - V.cx), H * (.5 - V.cy), W, H);
   }
-  render() { this.r.render(this.scene, this.cam); }
+  render() { const r = this.r; if (this.clip) { r.setScissorTest(false); r.clear(); r.setScissor(...this.clip); r.setScissorTest(true); } else r.setScissorTest(false); r.render(this.scene, this.cam); }
 }

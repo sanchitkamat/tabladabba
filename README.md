@@ -5,6 +5,7 @@ Learn tabla on two empty takeaway dabbas: https://sanchitkamat.github.io/tablada
 - **Build:** a 3D guide that turns two tubs and packing tape into a dayan and a bayan.
 - **Learn:** 22 lessons, from your first Na to six taals, a kaida, a tihai and a short solo. Play in time, or one stroke at a time with no clock.
 - **Ears and habit:** name-that-stroke rounds, a bol dictionary, and a ten-minute session that changes every day.
+- **Guru mode:** the camera tracks your fingers (MediaPipe Hand Landmarker, on the device) while the mic learns how each stroke sounds on your own dabbas. Together they name the bol you really played and give you one thing to fix. The page is not allowed to send data to any other server.
 - **Play the real ones:** the page listens through the microphone, tells small from big and scores your timing. Dabba check measures your drum's note and ring. Audio never leaves the device.
 - **Practise:** a tanpura, speed control, and a box where you type bols and hear them. Your pattern fits in a link.
 
@@ -34,4 +35,4 @@ python3 -m http.server
 
 GitHub Pages serves the root of `main`, so pushing is deploying.
 
-Fonts: Anek Latin and Anek Devanagari by Ek Type (SIL Open Font License). 3D: three.js (MIT). Not connected to Swiggy or any delivery app.
+Fonts: Anek Latin and Anek Devanagari by Ek Type (SIL Open Font License). 3D: three.js (MIT). Hand tracking: MediaPipe Tasks Vision 0.10.21 and its hand model (Apache 2.0). Not connected to Swiggy or any delivery app.
