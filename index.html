@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>TablaDabba: learn tabla on takeaway dabbas</title>
+<meta name="description" content="Turn two empty takeaway dabbas into a tabla, then learn Na, Ghe, Dha and your first three taals with 3D hands, videos and a page that listens to you play.">
+<meta name="theme-color" content="#0f3d2e">
+<meta property="og:title" content="TablaDabba"><meta property="og:description" content="Dinner’s over. Play the dabbas."><meta property="og:image" content="https://sanchitkamat.github.io/tabladabba/assets/og.jpg"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="assets/icon-180.png"><link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="assets/fonts/anek-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<script>document.documentElement.classList.add('js')</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V21"/></g></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1L3.2 9.600l6.1-.8z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+<symbol id="i-chilli" viewBox="0 0 24 24"><path d="M15.500 7.500c3 0 4.500 1.800 4 4.500-.9 5-7.500 8.600-15.500 8 5-1 7.800-3.500 8.500-7.500.4-2.500 1-5 3-5z" fill="currentColor"/><path d="M15.800 7.200c0-2 .9-3.400 2.700-4" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></symbol>
+</defs></svg>
+
+<div id="bg" aria-hidden="true"></div>
+<canvas id="stage" aria-hidden="true"></canvas>
+<a class="skip" href="#lessons">Skip to lessons</a>
+
+<main id="home">
+  <header class="nav"><a class="brand" href="#/" aria-label="TablaDabba home">TablaDabba</a><nav aria-label="Main"><a href="#build">Build</a><a href="#watch">Watch</a><a href="#lessons">Lessons</a><a href="#/riyaaz">Practice</a></nav></header>
+
+  <section class="hero" aria-labelledby="h1">
+    <div class="hero-copy">
+      <h1 id="h1">Dinner’s over. Play the dabbas.</h1>
+      <p>Two takeaway tubs, one balloon and some tape make a tabla you can really practise on. Build it in ten minutes, then learn your first three taals here, free.</p>
+      <div class="row"><a class="btn" id="cta" href="#/lesson/hello">Start lesson 1</a><button class="btn ghost" id="hear" type="button"><svg class="ic"><use href="#i-play"/></svg><span>Hear it play</span></button></div>
+    </div>
+    <div class="slot" data-slot="hero"></div>
+    <p class="hint" id="herohint">Tap the dabbas. They work.</p>
+  </section>
+
+  <section class="build" id="build" aria-labelledby="hb">
+    <div class="slot" data-slot="build"></div>
+    <ol class="steps">
+      <li class="step" data-build="save"><h2 id="hb">Build it in ten minutes</h2><p class="big">Save two round dabbas with lids: one small, about 500 ml, and one big, about a litre.</p>
+        <p>You also need a balloon, two rubber bands, black tape, scissors and two tea towels.</p></li>
+      <li class="step" data-build="wash"><h3>Wash off the gravy</h3><p class="big">Use hot water and soap, then dry them completely.</p><p>Grease stops tape from sticking, and a damp dabba sounds dull. Finish the paneer first.</p></li>
+      <li class="step" data-build="lid"><h3>Snap the small lid on tight</h3><p class="big">This is your dayan, the high drum.</p><p>Press all the way round until it clicks. If it buzzes later, run one strip of tape around the edge. Keep the big lid for storage.</p></li>
+      <li class="step" data-build="balloon"><h3>Stretch the balloon over the big one</h3><p class="big">Cut the neck off, pull it over the open mouth, and lock it with two rubber bands.</p><p>This is your bayan. A balloon gives you real bass, and pressing it bends the note like a real bayan. Keep balloon scraps away from small children, and swap in cling film if anyone has a latex allergy.</p></li>
+      <li class="step" data-build="circle"><h3>Stick on the black circles</h3><p class="big">Three layers of tape, cut round. Centre it on the small lid, push it off-centre on the balloon.</p><p>Real tablas have a black paste here called syahi. The extra weight changes the ring, and it shows your fingers where to land.</p></li>
+      <li class="step" data-build="towel"><h3>Seat them on towel rings</h3><p class="big">Roll each tea towel into a rope, tie it in a ring, and sit a dabba in it.</p><p>They stop sliding and ring longer. Small dabba on your right, big one on your left.</p>
+        <label class="switch"><input type="checkbox" id="lefty"><span></span>I’m left-handed, swap them</label></li>
+      <li class="step" data-build="play"><h3>Sit down and hit something</h3><p class="big">Index finger on the rim of the small one. That was Na.</p><p>You know one bol already. The next one takes about three minutes.</p><a class="btn ink" href="#/lesson/na">Learn Na properly</a></li>
+    </ol>
+  </section>
+
+  <section class="watch" id="watch" aria-labelledby="hw">
+    <h2 id="hw">Watch it first</h2>
+    <div class="player"><video id="vid" controls playsinline preload="none" poster="assets/video/build.jpg" src="assets/video/build.mp4"></video></div>
+    <div class="reel" id="reel">
+      <button type="button" aria-pressed="true" data-v="build"><img src="assets/video/build.jpg" alt="" width="320" height="180" loading="lazy"><span><b>From dinner to drums</b>The whole build, start to finish</span></button>
+      <button type="button" aria-pressed="false" data-v="bols"><img src="assets/video/bols.jpg" alt="" width="320" height="180" loading="lazy"><span><b>Six strokes, slowly</b>What each hand does, close up</span></button>
+      <button type="button" aria-pressed="false" data-v="groove"><img src="assets/video/groove.jpg" alt="" width="320" height="180" loading="lazy"><span><b>Your first groove</b>Keherwa, from crawl to full speed</span></button>
+    </div>
+  </section>
+
+  <section class="menu" id="lessons" aria-labelledby="hl">
+    <div class="menu-head"><h2 id="hl">Today’s menu</h2><p id="progress">Ten lessons, about 45 minutes in all. Order them top to bottom.</p></div>
+    <div id="menulist"></div>
+  </section>
+
+  <section class="listen" aria-labelledby="hm">
+    <div><h2 id="hm">Play the real ones. The page listens.</h2>
+    <p>Put your phone or laptop next to your dabbas and turn on listening. It learns what your two dabbas sound like from four hits each, then scores your timing in every lesson.</p>
+    <p>It knows small from big. It can’t tell Na from Tin, so trust your ears for that. The sound stays on your device.</p>
+    <button class="btn white" type="button" data-mic><svg class="ic"><use href="#i-mic"/></svg><span>Set up listening</span></button></div>
+    <div class="scope" aria-hidden="true"><canvas id="scope"></canvas></div>
+  </section>
+
+  <section class="taals" aria-labelledby="ht">
+    <h2 id="ht">Practise any time</h2>
+    <p class="lead">Riyaaz is daily practice. Pick a taal, set the speed and play along, or type your own bols and hear them.</p>
+    <div id="taallist"></div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <footer>
+    <div class="faq">
+      <details><summary>Is this a real tabla?</summary><p>No. A dabba won’t give you the long ring of a proper tabla. What carries over is the part beginners struggle with: which finger, which hand, the names, and keeping a taal going. When you’re hooked, find a teacher and a real pair.</p></details>
+      <details><summary>There’s no sound on my iPhone</summary><p>Flip the silent switch off and turn the volume up, then tap a dabba again. iPhones mute web sound in silent mode.</p></details>
+      <details><summary>Which keys do I press?</summary><p>Left hand: F is Ghe, D is Ka. Right hand: J is Na, K is Tin, L is Te, semicolon is Tun. Press F and J together for Dha.</p></details>
+      <details><summary>My teacher plays Na differently</summary><p>Then do it your teacher’s way. Fingering and bol names change between gharanas. These lessons use common beginner versions.</p></details>
+    </div>
+    <p class="fine">Made from leftovers. Not connected to Swiggy or any other delivery app.</p>
+  </footer>
+</main>
+
+<section id="room" hidden aria-live="off">
+  <header class="bar"><a class="icon" href="#/" id="leave" aria-label="Back to the menu"><svg class="ic"><use href="#i-back"/></svg></a><div class="bar-t"><b id="rtitle"></b><span id="rdots"></span></div>
+    <div class="bar-c"><button type="button" class="chip" id="kit" title="Switch the drum sound"></button><button type="button" class="chip" id="handsbtn" aria-pressed="false">Show hands</button><button type="button" class="chip" data-mic id="micbtn" aria-pressed="false"><svg class="ic"><use href="#i-mic"/></svg><span>Real dabbas</span></button></div></header>
+  <div class="panel" id="panel"></div>
+  <div class="slot" data-slot="room"><div class="call" id="call" aria-live="assertive"></div></div>
+  <div class="deck"><div class="lane" id="lane" hidden></div><div class="pads" id="pads"></div></div>
+</section>
+
+<dialog id="micdlg" aria-labelledby="mdh"><h2 id="mdh"></h2><div id="mdb"></div><div class="row" id="mdr"></div></dialog>
+<script src="app.js" defer></script>
+</body>
+</html>
