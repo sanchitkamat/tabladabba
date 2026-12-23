@@ -1,50 +1,40 @@
-// Turns tracked hands into tabla facts: which hand moved, where the finger landed, how arched it was.
-const TIP = { index: 8, middle: 12, ring: 16 }, med = a => [...a].sort((x, y) => x - y)[a.length >> 1], clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-const bend = (w, a, b, c) => { let d = 0, u = 0, v = 0; for (let i = 0; i < 3; i++) { const p = w[a][i] - w[b][i], q = w[c][i] - w[b][i]; d += p * q; u += p * p; v += q * q; } return 180 - Math.acos(clamp(d / Math.sqrt(u * v || 1), -1, 1)) * 180 / Math.PI; };
-export const DRUM = { na: 'd', tin: 'd', tun: 'd', te: 'd', ghe: 'b', ka: 'b' }, NEED = { na: ['na'], tin: ['tin'], tun: ['tun'], te: ['te'], ghe: ['ghe'], ka: ['ka'], dha: ['na', 'ghe'], dhin: ['tin', 'ghe'] };
-// distance from the middle of the head: 0 = centre, 1 = rim. index / middle fingertip, and knuckle arch in degrees
-const LOOK = { na: { i: [.84, .17], m: [.98, .17] }, tin: { i: [.6, .15], m: [.8, .17] }, tun: { i: [.1, .13], m: [.34, .16] }, te: { i: [.34, .2], m: [.24, .13] }, ghe: { a: [60, 10] }, ka: { a: [30, 9] } };
+// The eye. Two eight-layer networks, one per dabba, watch 14 moments of a tracked hand around each sound and say
+// which stroke it was, where the finger landed, which fingers hit, how arched the hand was, whether it lifted, and when it touched.
+import { readNet, run } from './net.js';
+const NT = 14, T0 = -.23, DT = .03, NF = 30, ED = 24, PTS = [8, 12, 16, 20, 4, 6, 10, 5, 9, 17, 0], ARCH = [[0, 5, 6], [0, 9, 10], [0, 13, 14], [5, 6, 8], [9, 10, 12], [13, 14, 16]];
+export const KIND = { d: ['still', 'na', 'tin', 'tun', 'te'], b: ['still', 'ghe', 'ka'] }, DRUM = { na: 'd', tin: 'd', tun: 'd', te: 'd', ghe: 'b', ka: 'b' };
+export const NEED = { na: ['na'], tin: ['tin'], tun: ['tun'], te: ['te'], ghe: ['ghe'], ka: ['ka'], dha: ['na', 'ghe'], dhin: ['tin', 'ghe'] };
+const med = a => [...a].sort((x, y) => x - y)[a.length >> 1], clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, OFF = [0, -.12];
+const bend = (w, a, b, c) => { let d = 0, u = 0, v = 0; for (let i = 0; i < 3; i++) { const p = w[a][i] - w[b][i], q = w[c][i] - w[b][i]; d += p * q; u += p * p; v += q * q; } return Math.PI - Math.acos(clamp(d / Math.sqrt(u * v + 1e-12), -1, 1)); };
+let nets = null;
+export async function loadEye(url = 'assets/eye.bin') { if (nets) return nets; const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); return setEyes(await r.arrayBuffer()); }
+export function setEyes(buf) { const v = new DataView(buf), a = v.getUint32(0, true); return nets = { d: readNet(buf.slice(4, 4 + a)), b: readNet(buf.slice(8 + a)) }; }
 
 export class Eye {
-  constructor(aspect = 4 / 3) { this.ar = aspect; this.F = []; this.ring = { d: { cx: .3, cy: .5, rx: .17, ry: .15 }, b: { cx: .7, cy: .5, rx: .24, ry: .2 } }; this.off = { d: null, b: null }; this.mine = {}; }
+  constructor(aspect = 4 / 3) { this.ar = aspect; this.F = []; this.ring = { d: { cx: .3, cy: .5, rx: .17, ry: .13 }, b: { cx: .7, cy: .5, rx: .24, ry: .18 } }; this.off = { d: null, b: null }; this.flip = 1; this.lag = 0; this.z = { d: {}, b: {} }; this.m = null; }
   disc(id, p) { const r = this.ring[id]; return [(p[0] - r.cx) / r.rx, (p[1] - r.cy) / r.ry]; }
   near(h, id) { return Math.min(...[8, 12, 16, 0].map(i => Math.hypot(...this.disc(id, h.l[i])))); }
-  add(t, hands) { this.F.push({ t, h: hands }); while (this.F.length > 90) this.F.shift(); }
-  hand(f, id) { const o = id === 'd' ? 'b' : 'd'; return f.h.filter(h => this.near(h, id) <= this.near(h, o) && this.near(h, id) < 1.9).sort((a, b) => this.near(a, id) - this.near(b, id))[0]; }
-  // index finger resting on the black circle -> parallax for this camera angle
+  add(t, hands) { this.F.push({ t, h: hands }); while (this.F.length > 120) this.F.shift(); }
+  hand(f, id) { const o = id === 'd' ? 'b' : 'd'; let b = null, m = 1.9; for (const h of f.h) { const n = this.near(h, id); if (n < m && n <= this.near(h, o)) { m = n; b = h; } } return b; }
+  // how steeply the camera looks down at the drumheads, in degrees
+  tilt() { const f = id => this.ring[id].ry / (this.ring[id].rx * this.ar); return Math.asin(clamp((f('d') + f('b')) / 2, .05, 1)) * 180 / Math.PI; }
+  // index finger resting on the black circle -> how this camera angle shifts a fingertip
   centre(id, t0, t1) { const L = this.F.filter(f => f.t >= t0 && f.t <= t1).map(f => this.hand(f, id)).filter(Boolean).map(h => this.disc(id, h.l[8])); if (L.length < 5) return null; const o = [med(L.map(q => q[0])), med(L.map(q => q[1]))], sp = med(L.map(q => Math.hypot(q[0] - o[0], q[1] - o[1]))); return { o, sp, n: L.length }; }
-  // what the camera saw around time t
-  at(t, id) {
-    // contact is where the fingertips are lowest in the picture, a moment either side of the sound
-    const C = this.F.filter(f => f.t > t - .075 && f.t < t + .135).map(f => ({ t: f.t, h: this.hand(f, id) })).filter(f => f.h); if (!C.length) return null; const low = f => f.h.l[8][1] + f.h.l[12][1] + f.h.l[16][1], k = C.reduce((a, f) => low(f) > low(a) ? f : a), W = C.filter(f => Math.abs(f.t - k.t) < .04).map(f => f.h), sharp = C.length >= 4, o = this.off[id] || (id === 'd' ? [0, -.12] : [0, -.1]);
-    const r = i => { const L = W.map(h => this.disc(id, h.l[i])); return Math.hypot(med(L.map(q => q[0])) - o[0], med(L.map(q => q[1])) - o[1]); }, h0 = k.h, size = Math.hypot((h0.l[0][0] - h0.l[9][0]) * this.ar, h0.l[0][1] - h0.l[9][1]) || .1;
-    const P = this.F.filter(f => f.t > t - .24 && f.t < t + .06).map(f => this.hand(f, id)).filter(Boolean); let mv = 0; for (const h of P) for (const i of [8, 12]) for (const g of [h0]) mv = Math.max(mv, Math.hypot((h.l[i][0] - g.l[i][0]) * this.ar, h.l[i][1] - g.l[i][1]) / size);
-    return { i: r(8), m: r(12), a: med(W.map(h => (bend(h.w, 0, 9, 10) + bend(h.w, 0, 13, 14)) / 2)), mv, right: med(W.map(h => (h.lab === 'Right' ? 1 : 0) * 2 - 1)) * med(W.map(h => h.sc)), n: C.length, sharp };
+  nums(h, id) { const o = this.off[id] || OFF, v = new Float32Array(NF - 2); PTS.forEach((p, i) => { const q = this.disc(id, h.l[p]); v[i * 2] = clamp((q[0] - o[0]) * this.flip, -3, 3); v[i * 2 + 1] = clamp(q[1] - o[1], -3, 3); }); ARCH.forEach((a, i) => { v[22 + i] = bend(h.w, ...a) - .5; }); return v; }
+  // 14 moments x 30 numbers, joined up in time, with how stale each one is
+  window(t, id) {
+    const at = t + this.lag, S = []; for (const f of this.F) { if (f.t < at - .6 || f.t > at + .5) continue; const h = this.hand(f, id); if (h) S.push([f.t, this.nums(h, id)]); } const x = new Float32Array(NT * NF); let near = 0; for (const s of S) if (Math.abs(s[0] - at) < .08) near++;
+    for (let k = 0; k < NT; k++) { const row = q => q * NT + k; if (!S.length) { x[row(NF - 2)] = 1; continue; } const g = at + T0 + DT * k; let j = S.findIndex(s => s[0] >= g); if (j < 0) j = S.length; const a = S[clamp(j - 1, 0, S.length - 1)], b = S[clamp(j, 0, S.length - 1)], u = b[0] > a[0] ? clamp((g - a[0]) / Math.max(1e-6, b[0] - a[0])) : 0, gap = Math.min(Math.abs(g - a[0]), Math.abs(g - b[0])); if (gap <= .2) for (let q = 0; q < NF - 2; q++) x[row(q)] = a[1][q] * (1 - u) + b[1][q] * u; x[row(NF - 2)] = clamp(gap / .08); x[row(NF - 1)] = clamp((b[0] - a[0]) / .1); }
+    return { x, n: near, seen: S.length };
   }
-  fit(bol, s) { if (!s) return 0; let e = 0; const trust = s.sharp ? 1 : .25; for (const k in LOOK[bol]) { let [m, sd] = LOOK[bol][k]; const u = this.mine[bol]?.[k]; if (u != null) m = (m + 2 * u) / 3; e -= Math.min(9, ((s[k] - m) / sd) ** 2); } return e / 2 * trust; }
-  learn(bol, s) { if (!s?.sharp) return; const L = (this.raw ||= {})[bol] ||= []; L.push(s); this.mine[bol] = {}; for (const k in LOOK[bol]) { const v = med(L.slice(-6).map(q => q[k])), [m, sd] = LOOK[bol][k]; this.mine[bol][k] = clamp(v, m - sd * 1.2, m + sd * 1.2); } }
-}
-
-// one hit + both senses -> a name, a confidence, and what to fix
-export function judge({ ear, eye, P, t, want, allow }) {
-  const sd = eye ? { d: eye.at(t, 'd'), b: eye.at(t, 'b') } : { d: null, b: null }, bols = (allow || Object.keys(NEED)).filter(b => !ear || !P || ear.cls === null || ear.cls[b] || !ear.taught.length), au = ear?.taught.length >= 5 && P ? ear.name(P, bols) : null, sc = {};
-  const moved = s => s ? clamp((s.mv - .1) / .16) : null; // 0 still .. 1 clearly swung
-  for (const b of bols) { let v = au ? Math.max(-6, Math.log(au.p[b] ?? 1e-6)) : 0; for (const p of NEED[b]) v += eye ? eye.fit(p, sd[DRUM[p]]) * .8 / NEED[b].length : 0; for (const id of ['d', 'b']) { const m = moved(sd[id]); if (m == null) continue; const uses = NEED[b].some(p => DRUM[p] === id); v += uses ? -2.2 * (1 - m) : -1.6 * m * (id === 'd' || NEED[b].length === 1 ? 1 : 1); } sc[b] = v; }
-  const top = Math.max(...Object.values(sc)); let z = 0; const p = {}; for (const b in sc) z += p[b] = Math.exp(sc[b] - top); for (const b in p) p[b] /= z; const got = Object.keys(p).reduce((a, b) => p[b] > p[a] ? b : a, bols[0]);
-  const out = { got, conf: p[got], p, heard: au?.best || null, heardP: au?.p || null, saw: sd, checks: [] }; if (!want) return out;
-  // right if it's the best answer, or a close second
-  out.ok = got === want || (p[want] > .3 && p[want] > p[got] * .55); const C = out.checks, T = (k, ok, tip, w) => C.push({ k, ok, tip, w });
-  if (au) { const same = au.best === want || au.p[want] > .22, dry = b => /te|ka/.test(b); T('Sound', same, same ? '' : soundTip(want, au.best), !same && dry(au.best) !== dry(want) && au.p[want] < .1 ? 4.5 : 2); }
-  for (const b of NEED[want]) { const id = DRUM[b], s = sd[id], both = NEED[want].length > 1; if (!eye) continue; if (!s) { T(id === 'd' ? 'Small dabba' : 'Big dabba', null, 'I lost sight of that hand. Keep it inside the picture.', 0); continue; }
-    if (both && moved(s) < .25) { T(id === 'd' ? 'Small dabba' : 'Big dabba', false, id === 'd' ? 'Only the left hand played. Bring the right hand down at the same moment.' : 'Only the right hand played. Bring the left hand down at the same moment.', 5); continue; }
-    if (!s.sharp) { T(id === 'd' ? 'Spot' : 'Hand shape', null, '', 0); continue; }
-    if (id === 'd') { const k = b === 'te' ? 'm' : 'i', v = s[k], lo = { na: .58, tin: .3, tun: 0, te: 0 }[b], hi = { na: 1.35, tin: .86, tun: .34, te: .48 }[b], slack = au && au.best === want ? .1 : 0, ok = v >= lo - slack && v <= hi + slack; T('Spot', ok, ok ? '' : { na: 'You hit too far in. Move your index finger out to the rim.', tin: v < lo ? 'You’re on the black circle. Slide out a little.' : 'You’re on the rim, so it sounds like Na. Come in a little.', tun: 'Land in the middle of the black circle.', te: 'Move in, so your last three fingers land on the black circle.' }[b], 4); }
-    else { const ok = b === 'ghe' ? s.a > 45 : s.a < 47; T('Hand shape', ok, ok ? '' : b === 'ghe' ? 'Your hand is flat. Arch it and strike with the fingertips.' : 'Your fingers are arched. Drop the whole hand flat.', 3); } }
-  const bad = C.filter(c => c.ok === false).sort((a, b) => b.w - a.w); out.tip = bad[0]?.tip || ''; if (!out.ok && !bad.length) out.tip = soundTip(want, got); if (out.ok && bad.some(c => c.w >= 3)) out.ok = 'almost'; return out;
-}
-function soundTip(want, got) {
-  if (want === got) return ''; const open = { na: 1, tin: 1, tun: 1, ghe: 1, dha: 1, dhin: 1 }, w = NEED[want], g = NEED[got] || [];
-  if (w.length > 1 && g.length < 2) return DRUM[g[0]] === 'b' ? 'I only heard the big dabba. Play the small one with it.' : 'I only heard the small dabba. Play the big one with it.'; if (w.length < 2 && g.length > 1) return 'I heard both dabbas. Only one hand plays this one.';
-  if (DRUM[w[0]] !== DRUM[g[0]]) return `Wrong dabba. ${DRUM[w[0]] === 'd' ? 'Play the small one.' : 'Play the big one.'}`; if (open[want] && !open[got]) return 'It didn’t ring. Lift your finger the instant it lands.'; if (!open[want] && open[got]) return 'It rang. Leave your fingers down after they land.';
-  return { 'na>tin': 'Too soft or too far in. Snap the rim.', 'na>tun': 'Too far in. Move out to the rim.', 'tin>na': 'Too sharp. Come in from the rim and touch it gently.', 'tin>tun': 'Too close to the middle. Slide out a little.', 'tun>tin': 'Aim for the dead centre.', 'tun>na': 'That was the rim. Aim for the dead centre.', 'dha>dhin': 'The right hand sounded like Tin. Snap the rim harder.', 'dhin>dha': 'The right hand sounded like Na. Make it softer, away from the rim.' }[want + '>' + got] || 'Listen to the example once more.';
+  look(t, id) { const w = this.window(t, id), y = run(nets[id], w.x, NF, 1, NT); return { z: y.slice(0, ED), a: y.slice(ED), n: w.n, seen: w.seen }; }
+  learn(bol, t) { const id = DRUM[bol], s = this.look(t, id); if (s.n < 2) return; const L = this.z[id][bol] ||= []; L.push(s); if (L.length > 8) L.shift(); this.m = null; const T = Object.values(this.z).flatMap(o => Object.values(o).flat()).filter(q => q.n >= 2).map(q => q.a[5] / 10); if (T.length >= 8 && !this.lagged) { this.lag = clamp(this.lag + med(T), -.12, .12); this.lagged = true; } }
+  build() { this.m = {}; for (const id of ['d', 'b']) { const X = nets[id].extra, k0 = X.k0[0]; this.m[id] = KIND[id].map((b, c) => { const L = this.z[id][b] || [], s = new Float32Array(ED); for (const q of L) for (let i = 0; i < ED; i++) s[i] += q.z[i]; for (let i = 0; i < ED; i++) s[i] = (s[i] + k0 * X.prior[c * ED + i]) / (L.length + k0); return s; }); } }
+  // what the camera saw one hand do around the sound at time t
+  at(t, id) {
+    if (!this.m) this.build(); const s = this.look(t, id), X = nets[id].extra, L = KIND[id].map((_, c) => { let g = X.hb[c], d = 0; const m = this.m[id][c]; for (let i = 0; i < ED; i++) { g += X.head[c * ED + i] * s.z[i]; d += (s.z[i] - m[i]) ** 2; } return g - X.s[0] * d; }), top = Math.max(...L), e = L.map(v => Math.exp(v - top)), sum = e.reduce((a, v) => a + v, 0);
+    return { p: Object.fromEntries(KIND[id].map((b, i) => [b, e[i] / sum])), l: L, ri: s.a[0] / 2, rm: s.a[1] / 2, stay: s.a[2], flat: s.a[3], arch: s.a[4], touch: s.a[5] / 10, a: s.a, n: s.n, seen: s.seen };
+  }
+  save() { const r = v => Array.from(v, q => +q.toFixed(3)); return { ring: this.ring, off: this.off, lag: this.lag, lagged: this.lagged, z: Object.fromEntries(Object.entries(this.z).map(([id, o]) => [id, Object.fromEntries(Object.entries(o).map(([b, L]) => [b, L.map(q => ({ z: r(q.z), a: r(q.a), n: q.n }))]))])) }; }
+  restore(s) { this.ring = s.ring; this.off = s.off; this.lag = s.lag || 0; this.lagged = s.lagged; this.z = s.z || { d: {}, b: {} }; this.m = null; }
 }

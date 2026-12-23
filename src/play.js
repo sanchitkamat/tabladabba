@@ -32,9 +32,10 @@ export class Judge {
     return { x, dt, right, want, full: x.need.every(s => x.got[sideOf(s)]) };
   }
   // microphone hits: timing first. Small-for-big is half marks, but a Dha heard as one drum still counts.
-  heard(side, t) {
+  // said: when the ear has been taught, what it thinks the stroke was. then the bol itself has to be right, not only the dabba.
+  heard(side, t, said) {
     const T = t - this.off; let x = null, bd = this.win * (this.diffs.length ? 1 : 1.6); for (const n of this.n) { if (Object.keys(n.got).length) continue; const d = Math.abs(T - n.t); if (d < bd) { bd = d; x = n; } } if (!x) { this.extra++; return null; }
-    const need = x.need.map(sideOf), ok = side === 'any' || side === 'both' || need.includes(side); let r; for (const n of need) r = this.hit(n, null, t); for (const n of need) x.got[n].right = ok; return { ...r, x, right: ok, full: true, want: x.need[0] };
+    const need = x.need.map(sideOf), nm = canon(x.sy), as = { ta: 'na' }[nm] || nm, ok = said ? said.best === as || (said.p[as] ?? 0) > .3 : side === 'any' || side === 'both' || need.includes(side); let r; for (const n of need) r = this.hit(n, null, t); for (const n of need) x.got[n].right = ok; return { ...r, x, right: ok, full: true, want: x.need[0] };
   }
   score() { let s = 0, on = 0; for (const x of this.n) { const g = x.need.map(q => x.got[sideOf(q)]), v = g.reduce((a, q) => a + (q ? (q.right ? 1 : .5) : 0), 0) / g.length; s += v; if (v === 1) on++; } const p = Math.max(0, s / this.n.length - Math.max(0, this.extra - this.n.length * .15) / this.n.length * .5), m = [...this.diffs].sort((a, b) => a - b); return { p, on, of: this.n.length, lean: m.length > 5 ? m[m.length >> 1] : 0, stars: p >= .88 ? 3 : p >= .7 ? 2 : p >= .45 ? 1 : 0, wrong: this.n.filter(x => Object.values(x.got).some(g => !g.right)).length }; }
 }
