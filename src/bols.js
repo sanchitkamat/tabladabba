@@ -1,19 +1,19 @@
 // A "bol" is a spoken syllable. Each one maps to a stroke on the right drum (d), the left drum (b), or both.
 export const BOLS = {
-  na: { n: 'Na', deva: 'ना', d: 'na', say: 'nah', how: 'Index finger snaps on the rim of the small dabba.' },
-  ta: { n: 'Ta', deva: 'ता', d: 'na', say: 'tah', how: 'Same stroke as Na.' },
-  tin: { n: 'Tin', deva: 'तिं', d: 'tin', say: 'tin', how: 'Index finger, softer, just inside the rim.' },
-  tun: { n: 'Tun', deva: 'तू', d: 'tun', say: 'toon', how: 'Index finger on the black circle, then straight off.' },
-  te: { n: 'Te', deva: 'ते', d: 'te', say: 'tay', how: 'Fingers land flat on the black circle and stay.' },
-  ghe: { n: 'Ghe', deva: 'घे', b: 'ghe', say: 'gay, with a puff of air', how: 'Arched fingertips bounce off the balloon.' },
-  ka: { n: 'Ka', deva: 'क', b: 'ka', say: 'kuh', how: 'Flat hand slaps the balloon and stays.' },
-  dha: { n: 'Dha', deva: 'धा', d: 'na', b: 'ghe', say: 'dhah', how: 'Na and Ghe at the same moment.' },
-  dhin: { n: 'Dhin', deva: 'धिं', d: 'tin', b: 'ghe', say: 'dhin', how: 'Tin and Ghe at the same moment.' },
+  na: { n: 'Na', deva: 'ना', d: 'na', say: '<b>“nah”</b>', how: 'Index finger snaps on the rim of the small dabba.' },
+  ta: { n: 'Ta', deva: 'ता', d: 'na', say: '<b>“tah”</b>', how: 'Same stroke as Na.' },
+  tin: { n: 'Tin', deva: 'तिं', d: 'tin', say: '<b>“tin”</b>', how: 'Index finger, softer, just inside the rim.' },
+  tun: { n: 'Tun', deva: 'तू', d: 'tun', say: '<b>“toon”</b>', how: 'Index finger on the black circle, then straight off.' },
+  te: { n: 'Te', deva: 'ते', d: 'te', say: '<b>“tay”</b>', how: 'Fingers land flat on the black circle and stay.' },
+  ghe: { n: 'Ghe', deva: 'घे', b: 'ghe', say: '<b>“ghay”</b>, with a puff of air after the g', how: 'Arched fingertips bounce off the balloon.' },
+  ka: { n: 'Ka', deva: 'क', b: 'ka', say: '<b>“kuh”</b>', how: 'Flat hand slaps the balloon and stays.' },
+  dha: { n: 'Dha', deva: 'धा', d: 'na', b: 'ghe', say: '<b>“dhah”</b>', how: 'Na and Ghe at the same moment.' },
+  dhin: { n: 'Dhin', deva: 'धिं', d: 'tin', b: 'ghe', say: '<b>“dhin”</b>', how: 'Tin and Ghe at the same moment.' },
   clap: { n: 'Clap', deva: 'ताली', d: 'clap', say: '', how: '' },
 };
 const ALIAS = { ge: 'ghe', gi: 'ghe', ga: 'ghe', ghi: 'ghe', ki: 'ka', ke: 'ka', kat: 'ka', ti: 'te', tit: 'te', re: 'te', tu: 'tun', thun: 'tun', dhi: 'dhin', dhee: 'dhin', dhun: 'dhin', da: 'dha', din: 'dhin', x: 'clap' };
 export const canon = s => BOLS[s] ? s : ALIAS[s] || null;
-export const label = s => BOLS[s] ? BOLS[s].n : s[0].toUpperCase() + s.slice(1);
+export const label = s => BOLS[s] ? BOLS[s].n : s === 'x' ? 'Clap' : s[0].toUpperCase() + s.slice(1);
 export const strokes = s => { const b = BOLS[canon(s)]; return b ? [b.d, b.b].filter(Boolean) : []; };
 
 // "dha tete - na" -> beats, each a list of syllables (null = rest). One word is one beat.
