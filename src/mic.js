@@ -21,12 +21,24 @@ export class Mic {
     this.buf = []; this.slow = 1e-4; this.last = -1; this.pend = null; this.on = true;
   }
   stop() { this.on = false; this.stream?.getTracks().forEach(t => t.stop()); try { this.src.disconnect(); this.node.disconnect(); } catch { } }
+  // measure one long hit: its note and its ring
+  measure(x, sr) {
+    const M = 16384, re = new Float32Array(M), at = Math.round(sr * .004); for (let i = 0; i < M && at + i < x.length; i++) re[i] = x[at + i] * Math.exp(-i / sr / .12); const mag = new Float32Array(M / 2), im = new Float32Array(M);
+    for (let i = 1, j = 0; i < M; i++) { let b = M >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { const t = re[i]; re[i] = re[j]; re[j] = t; } }
+    for (let l = 2; l <= M; l <<= 1) { const a = -2 * Math.PI / l, wr = Math.cos(a), wi = Math.sin(a); for (let i = 0; i < M; i += l) { let cr = 1, ci = 0; for (let j = 0; j < l / 2; j++) { const p = i + j, q = p + l / 2, tr = re[q] * cr - im[q] * ci, ti = re[q] * ci + im[q] * cr; re[q] = re[p] - tr; im[q] = im[p] - ti; re[p] += tr; im[p] += ti; const n = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = n; } } }
+    let k = 0; for (let i = Math.ceil(70 * M / sr); i < 1000 * M / sr; i++) { mag[i] = re[i] ** 2 + im[i] ** 2; if (mag[i] > mag[k]) k = i; }
+    { let b = 0; for (let i = Math.ceil(80 * M / sr); i < 230 * M / sr; i++) if (mag[i] > mag[b] && mag[i] >= mag[i - 1] && mag[i] >= mag[i + 1]) b = i; if (b && mag[b] > mag[k] * .07) k = b; } // a clear bass note wins over a loud overtone
+    const f = k * sr / M;
+    // ring: level of that note over time, straight line through the decay
+    const w = Math.round(sr * Math.max(.012, 2 / f)), pts = []; for (let s = at; s + w < x.length; s += w >> 1) { let a = 0, b = 0; for (let i = 0; i < w; i++) { const h = .5 - .5 * Math.cos(2 * Math.PI * i / w), p = 2 * Math.PI * f * (s + i) / sr; a += x[s + i] * h * Math.cos(p); b += x[s + i] * h * Math.sin(p); } pts.push([(s + w / 2) / sr, 10 * Math.log10(a * a + b * b + 1e-14)]); }
+    const top = Math.max(...pts.map(p => p[1])), i0 = pts.findIndex(p => p[1] === top); let use = []; for (let i = i0; i < pts.length && pts[i][1] > top - 26; i++) use.push(pts[i]); if (use.length < 3) use = pts.slice(i0, i0 + 3); const n = use.length, mx = use.reduce((s, p) => s + p[0], 0) / n, my = use.reduce((s, p) => s + p[1], 0) / n, sl = use.reduce((s, p) => s + (p[0] - mx) * (p[1] - my), 0) / (use.reduce((s, p) => s + (p[0] - mx) ** 2, 0) || 1); return { f, r: Math.max(.02, Math.min(2, sl < -1 ? -60 / sl : 2)) };
+  }
   feed(x, tEnd) {
-    const H = 64, sr = this.sr;
+    const H = 64, sr = this.sr; if (this.probe) { if (this.long) { this.long.push(...x); if (this.long.length > sr * .42) { const l = this.long; this.long = null; this.probe(this.measure(l, sr)); } } }
     for (let o = 0; o < x.length; o += H) {
       let e = 0; for (let i = o; i < o + H; i++) e += x[i] * x[i]; e = Math.sqrt(e / H); const t = tEnd - (x.length - o) / sr; this.level = Math.max(e, this.level * .97);
       if (this.pend) { this.pend.x.push(...x.subarray(o, o + H)); this.pend.pk = Math.max(this.pend.pk, e); if (this.pend.x.length >= N * .75) { const p = this.pend; this.pend = null; this.emit(p); } }
-      else if (e > (this.min || .012) && e > this.slow * 3.5 && t - this.last > .085) { this.last = t; this.pend = { t, x: [...x.subarray(o, o + H)], pk: e }; }
+      else if (e > (this.min || .012) && e > this.slow * 3.5 && t - this.last > .085) { this.last = t; if (this.probe && !this.long) this.long = [...x.subarray(o)]; this.pend = { t, x: [...x.subarray(o, o + H)], pk: e }; }
       this.slow += (e - this.slow) * (e > this.slow ? .02 : .06);
     }
   }

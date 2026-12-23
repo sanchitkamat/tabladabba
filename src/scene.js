@@ -9,15 +9,16 @@ const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ease = x => x * x * (3 - 2 * x), easeIn = x => x * x * x;
 
 // What each build step looks like. Values are spring targets.
+const P0 = { gravy: 0, lidS: 2, lidB: 2, hole: 1, bal: 1, band: 1, sy: 1, tow: 1, hand: 1 };
 const POSES = {
-  full:    { gravy: 1, lidS: 0, lidB: 2, bal: 1, band: 1, sy: 1, tow: 1, hand: 1 },
-  play:    { gravy: 0, lidS: 0, lidB: 2, bal: 1, band: 1, sy: 1, tow: 1, hand: 1 },
-  save:    { gravy: 1, lidS: 1, lidB: 1, bal: 0, band: 0, sy: 0, tow: 0, hand: 0 },
-  wash:    { gravy: 0, lidS: 1, lidB: 1, bal: 0, band: 0, sy: 0, tow: 0, hand: 0 },
-  lid:     { gravy: 0, lidS: 0, lidB: 2, bal: 0, band: 0, sy: 0, tow: 0, hand: 0 },
-  balloon: { gravy: 0, lidS: 0, lidB: 2, bal: 1, band: 1, sy: 0, tow: 0, hand: 0 },
-  circle:  { gravy: 0, lidS: 0, lidB: 2, bal: 1, band: 1, sy: 1, tow: 0, hand: 0 },
-  towel:   { gravy: 0, lidS: 0, lidB: 2, bal: 1, band: 1, sy: 1, tow: 1, hand: 0 },
+  full:   { ...P0, gravy: 1 },
+  play:   P0,
+  save:   { ...P0, gravy: 1, lidS: 1, lidB: 1, hole: 0, bal: 0, band: 0, sy: 0, tow: 0, hand: 0 },
+  wash:   { ...P0, lidS: 1, lidB: 1, hole: 0, bal: 0, band: 0, sy: 0, tow: 0, hand: 0 },
+  hole:   { ...P0, bal: 0, band: 0, sy: 0, tow: 0, hand: 0 },
+  tape:   { ...P0, sy: 0, tow: 0, hand: 0 },
+  circle: { ...P0, tow: 0, hand: 0 },
+  towel:  { ...P0, hand: 0 },
 };
 
 function canvasTex(w, h, draw, rep) {
@@ -97,14 +98,16 @@ export class Stage {
     const lp = [[R * 1.09, -.1], [R * 1.1, .02], [R * 1.075, .05], [R * 1.02, .05], [R * .985, .012], [R * .95, .012], [R * .93, .03], [R * .9, .03]];
     const lm = plastic('#ffffff', .46, .97, { side: T.DoubleSide, roughness: .3 }); const ls = new T.Mesh(lathe(lp), lm); ls.renderOrder = 5; ls.castShadow = true; o.lidTop = new T.Mesh(polar(R * .9), lm); o.lidTop.position.y = .03; o.lidTop.renderOrder = 5; L.add(ls, o.lidTop);
     o.lidMat = lm; o.top = .035;
-    if (big) {
-      const bal = o.bal = new T.Group(); bal.position.y = H; g.add(bal);
-      const bm = o.balMat = new T.MeshPhysicalMaterial({ color: '#d5174f', roughness: .34, clearcoat: .7, clearcoatRoughness: .25, side: T.DoubleSide, transparent: true });
-      o.mem = new T.Mesh(polar(R * 1.03, 14, 52), bm); o.mem.position.y = .035; o.mem.receiveShadow = true; o.mem.renderOrder = 5;
-      const sg = lathe([[R * 1.03, .035], [R * 1.066, .02], [R * 1.075, -.03], [R * 1.05, -.1], [R * 1.035, -.2], [R * 1.05, -.27], [R * 1.07, -.33]], 96), sp = sg.attributes.position;
-      for (let i = 0; i < sp.count; i++) { const y = sp.getY(i), k = clamp((-.1 - y) / .23), a = Math.atan2(sp.getZ(i), sp.getX(i)), w = 1 + k * (.018 * Math.sin(a * 23) + .012 * Math.sin(a * 11 + 1)); sp.setX(i, sp.getX(i) * w); sp.setZ(i, sp.getZ(i) * w); sp.setY(i, y - k * .05 * Math.sin(a * 5 + .6)); }
-      sg.computeVertexNormals(); { const n = sg.attributes.normal, m = 7, last = sp.count - m; for (let i = 0; i < m; i++) { const v = new T.Vector3().fromBufferAttribute(n, i).add(new T.Vector3().fromBufferAttribute(n, last + i)).normalize(); n.setXYZ(i, v.x, v.y, v.z); n.setXYZ(last + i, v.x, v.y, v.z); } } const sk = new T.Mesh(sg, bm); sk.renderOrder = 5; sk.castShadow = true; bal.add(o.mem, sk);
-      o.bands = ['#f6b51e', '#1f8a5b'].map((c, i) => { const t = new T.Mesh(new T.TorusGeometry(R * 1.052, .026, 10, 90), new T.MeshPhysicalMaterial({ color: c, roughness: .45, clearcoat: .4 })); t.rotation.x = Math.PI / 2 + (i ? .012 : -.01); t.userData.y = H - .135 - i * .062; t.renderOrder = 6; t.castShadow = true; g.add(t); return t; });
+    { // packing-tape head: strips land one by one, then the finished head takes over
+      const bal = o.bal = new T.Group(); bal.position.y = H; g.add(bal); const base = big ? '#d5174f' : '#f4f7f5', edge = big ? '#7d0a2e' : '#9fb3aa';
+      const tx = canvasTex(512, 512, (c, w, h) => { c.fillStyle = base; c.fillRect(0, 0, w, h); for (let k = 0; k < 2; k++) for (let i = -3; i < 4; i++) { c.save(); c.translate(w / 2, h / 2); c.rotate(k * Math.PI / 2 + .12 * (k ? 1 : -1)); const y = i * 82; c.fillStyle = big ? (k ? '#e42a62' : '#c81148') : (k ? '#ffffff' : '#e6eeea'); c.globalAlpha = .5; c.fillRect(-w, y - 50, w * 2, 100); c.globalAlpha = .55; c.fillStyle = edge; c.fillRect(-w, y - 50, w * 2, 2); c.fillStyle = '#fff'; c.globalAlpha = .4; c.fillRect(-w, y - 47, w * 2, 2); c.restore(); } });
+      const bm = o.balMat = new T.MeshPhysicalMaterial({ map: tx, roughness: .3, clearcoat: .8, clearcoatRoughness: .22, side: T.DoubleSide, transparent: true }), sm = o.skMat = new T.MeshPhysicalMaterial({ color: base, roughness: .3, clearcoat: .8, clearcoatRoughness: .22, side: T.DoubleSide, transparent: true });
+      o.headA = big ? 1 : .8; o.mem = new T.Mesh(polar(R * 1.03, 14, 52), bm); o.mem.position.y = .035; o.mem.receiveShadow = true; o.mem.renderOrder = 5;
+      const sk = new T.Mesh(lathe([[R * 1.03, .035], [R * 1.066, .02], [R * 1.074, -.03], [R * 1.045, -.08], [R * 1.012, -.13], [R * 1.0, -.24]], 96), sm); sk.renderOrder = 5; sk.castShadow = true; bal.add(o.mem, sk);
+      const wp = [[R * 1.082, .012], [R * 1.088, -.004], [R * 1.088, -.05], [R * 1.06, -.075]]; o.wrap = new T.Mesh(lathe(wp, 96), new T.MeshPhysicalMaterial({ color: big ? '#f6b51e' : '#1f8a5b', roughness: .4, clearcoat: .5, side: T.DoubleSide })); o.wrap.renderOrder = 6; o.wrap.castShadow = true; g.add(o.wrap);
+      o.strips = []; for (let i = 0; i < 6; i++) { const k = i % 2, off = [0, 0, -.62, -.62, .62, .62][i] * R, hw = .36 * R, rr = R * 1.07, sh = new T.Shape(), pts = []; for (let q = 0; q <= 10; q++) { const v = off - hw + 2 * hw * q / 10; pts.push([Math.sqrt(Math.max(0, rr * rr - v * v)), v]); } sh.moveTo(-pts[0][0], pts[0][1]); pts.forEach(p => sh.lineTo(p[0], p[1])); [...pts].reverse().forEach(p => sh.lineTo(-p[0], p[1])); const m = new T.Mesh(new T.ShapeGeometry(sh, 4), new T.MeshPhysicalMaterial({ color: big ? (k ? '#e42a62' : '#cf1550') : (k ? '#ffffff' : '#e2ece7'), roughness: .28, clearcoat: .9, side: T.DoubleSide, transparent: true, opacity: .86 })); m.rotation.set(-Math.PI / 2, 0, k * Math.PI / 2 + .12 * (k ? 1 : -1)); m.renderOrder = 5; m.castShadow = true; g.add(m); o.strips.push(m); }
+      if (big) { // vent hole, low on the side
+        const ho = o.hole = new T.Group(), an = .42, y = H * .41, rr = R * (RB + (.955 - RB) * .41 / .8) + .012; const d = new T.Mesh(new T.CircleGeometry(.15, 40), new T.MeshBasicMaterial({ color: '#0b1a15' })), rg = new T.Mesh(new T.TorusGeometry(.155, .014, 10, 48), new T.MeshPhysicalMaterial({ color: '#fff', roughness: .3 })); ho.add(d, rg); ho.position.set(Math.sin(an) * rr, y, Math.cos(an) * rr); ho.rotation.order = 'YXZ'; ho.rotation.set(.19, an, 0); d.renderOrder = rg.renderOrder = 6; g.add(ho); }
     }
     // black tape circle
     const sh = new T.Shape(), sr = R * (big ? SY.b : SY.d); for (let i = 0; i <= 64; i++) { const a = i / 64 * 6.2832, q = sr * (1 + .012 * Math.sin(a * 7) + .008 * Math.sin(a * 13)); i ? sh.lineTo(Math.cos(a) * q, Math.sin(a) * q) : sh.moveTo(Math.cos(a) * q, Math.sin(a) * q); }
@@ -172,7 +175,9 @@ export class Stage {
   // ---- control
   build(name, now) { for (const k in this.p) { this.p[k].to = POSES[name][k]; if (now) { this.p[k].x = this.p[k].to; this.p[k].v = 0; } } }
   look(v, now) { Object.assign(this.viewTo, v); if (now || !this.view.set) { Object.assign(this.view, this.viewTo); this.view.set = true; } }
-  pop() { this.p.lidS.v = 11; this.p.sy.v = -5; this.p.gravy.v = 0; }
+  // film only: dress the big drum as another head
+  dress(k) { if (this.dk === k) return; this.dk = k; const b = this.b, m = b.balMat, s = b.skMat; this.tx ||= m.map; m.map = k === 'tape' ? this.tx : null; const c = { tape: '#ffffff', balloon: '#e0203f', glove: '#ead9b8', lid: '#f4f8f6' }[k]; m.color.set(c); s.color.set(k === 'tape' ? '#d5174f' : c); m.roughness = s.roughness = k === 'glove' ? .7 : k === 'balloon' ? .18 : .3; b.headA = k === 'lid' ? .72 : 1; m.needsUpdate = true; b.hole.scale.setScalar(k === 'tape' || k === 'glove' ? 1 : .001); this.p.hole.to = this.p.hole.x = k === 'tape' || k === 'glove' ? 1 : 0; }
+  pop() { this.jump = this.now; }
   zone(names = []) { for (const k in this.zones) this.zones[k].on = names.includes(k) ? 1 : 0; }
   // schedule a stroke at stage time t. soon=true means the person just played it.
   cue(syl, t, { vel = 1, soon = false, hands = true, glyph = true } = {}) {
@@ -207,21 +212,24 @@ export class Stage {
   // ---- frame
   update(now, dt) {
     this.now = now; dt = Math.min(dt, .05); const p = this.p;
-    for (const k in p) { const s = p[k], soft = k === 'gravy' || k === 'hand', K = soft ? 14 : 70, C = soft ? 7.4 : 12.5, n = Math.max(1, Math.ceil(dt / .012)); for (let i = 0; i < n; i++) { s.v += ((s.to - s.x) * K - s.v * C) * dt / n; s.x += s.v * dt / n; } }
+    for (const k in p) { const s = p[k], slow = k === 'bal' || k === 'band', soft = k === 'gravy' || k === 'hand', K = slow && s.to > s.x ? 7 : soft ? 14 : 70, C = slow && s.to > s.x ? 5.4 : soft ? 7.4 : 12.5, n = Math.max(1, Math.ceil(dt / .012)); for (let i = 0; i < n; i++) { s.v += ((s.to - s.x) * K - s.v * C) * dt / n; s.x += s.v * dt / n; } }
     const V = this.view, vt = this.viewTo, k = 1 - Math.exp(-dt * 4.2); for (const q in vt) if (typeof vt[q] === 'number') V[q] += (vt[q] - V[q]) * k;
     const lift = p.tow.x * .07;
     for (const o of [this.d, this.b]) {
-      const { R, H } = o.D, big = o.id === 'b', act = this.hits.filter(h => h.side === o.id && h.t <= now && now - h.t < 2.2); o.g.position.y = lift; o.tow.visible = p.tow.x > .02;
+      const { R, H } = o.D, big = o.id === 'b', act = this.hits.filter(h => h.side === o.id && h.t <= now && now - h.t < 2.2); { const u = now - (this.jump ?? -9) - (big ? 0 : .09); o.g.position.y = lift + (u > 0 && u < .9 ? Math.abs(Math.sin(u * 7)) * .42 * Math.exp(-u * 3.2) : 0); } o.tow.visible = p.tow.x > .02;
       const ts = clamp(p.tow.x, 0, 1.2); o.tow.scale.setScalar(1 + (1 - ts) * .9); o.tow.position.x = o.D.x + (1 - ts) * (big ? -2.6 : 2.6); o.tow.position.y = .15 + Math.max(0, 1 - ts) * .3;
       // lids
       const lx = big ? p.lidB.x : p.lidS.x, up = Math.min(lx, 1), away = Math.max(0, lx - 1); o.lid.position.set((big ? -1 : 1) * (up * .5 + away * 3), H + up * .85 + away * 1.2, -up * .35 - away * 1.5); o.lid.rotation.set(up * .5, 0, (big ? 1 : -1) * up * .38); o.lid.visible = away < .96; o.lidMat.opacity = 1 - clamp(away * 1.3);
       const wob = this.wave(act, now); o.lid.position.y += wob.j * .02;
       this.ripple(o.lidTop, act, now, R * .9, .018, 9);
-      if (big) { const bx = p.bal.x; o.bal.visible = bx > .02; o.balMat.opacity = clamp(bx * 2.2); o.bal.position.y = H + (1 - bx) * 1.5; o.bal.scale.set(1 + (1 - clamp(bx)) * -.28, 1, 1 + (1 - clamp(bx)) * -.28); this.ripple(o.mem, act, now, R * 1.03, .05, 7); o.bands.forEach((t, i) => { const q = clamp(p.band.x * 1.6 - i * .35 - .25, 0, 1.15); t.visible = q > .02; t.position.y = t.userData.y + (1 - q) * 1.7; const s = 1 + Math.max(0, 1 - q) * .25; t.scale.set(s, s, s); }); }
-      const sx = Math.min(1, p.sy.x); o.sy.visible = sx > .02; o.sy.position.set(0, H + .043 + (1 - sx) * 1.1 + wob.a * (big ? .055 : .014), o.syZ); o.sy.rotation.z = (1 - sx) * 2.4;
+      const bx = p.bal.x, late = big ? 0 : .25, done = clamp((bx - .9) * 14); // strips fall during the first nine tenths
+      o.bal.visible = done > .01; o.balMat.opacity = done * o.headA; o.skMat.opacity = done * o.headA; this.ripple(o.mem, act, now, R * 1.03, .03, 7);
+      o.strips.forEach((m, i) => { const q = ease(clamp(bx * 7.2 - i * .85 - late)); m.visible = q > .01 && done < .99; m.position.y = H + .04 + i * .004 + (1 - q) * 1.5; m.material.opacity = .86 * Math.min(1, q * 2); });
+      { const q = clamp(p.band.x * 1.9 - .9); o.wrap.visible = q > .02; o.wrap.position.y = H + (1 - q) * 1.4; const k = 1 + (1 - q) * .2; o.wrap.scale.set(k, 1, k); } if (o.hole) { const q = clamp(p.hole.x, 0, 1.3); o.hole.visible = q > .02; o.hole.scale.setScalar(Math.max(.01, q)); }
+      const sx = Math.min(1, p.sy.x); o.sy.visible = sx > .02; o.sy.position.set(0, H + .043 + (1 - sx) * 1.1 + wob.a * (big ? .034 : .03), o.syZ); o.sy.rotation.z = (1 - sx) * 2.4;
       // gravy
       const L = clamp(p.gravy.x) * H * .6, rad = R * (RB + (.955 - RB) * (L / (H * .8))) - .03; o.surf.visible = o.side.visible = L > .02; o.surf.position.y = .04 + L; o.surf.scale.set(rad, 1, rad); this.ripple(o.surf, act, now, 1, .075, 11, now); const pa = o.side.geometry.attributes.position, rb = R * RB - .03; for (let i = 0; i < pa.count; i++) { const topv = pa.getY(i) > 0 || (i < pa.count / 2); const a = (i % 57) / 56 * 6.2832; pa.setXYZ(i, Math.sin(a) * (i < 57 ? rad : rb), i < 57 ? L + .04 : .04, Math.cos(a) * (i < 57 ? rad : rb)); } pa.needsUpdate = true;
-      { const gx = clamp(p.gravy.x), f = p.gravy.to < .5 && p.lidS.to > .5 ? clamp(gx * (1 - gx) * 5.5) : 0; for (const m of o.foam) { m.visible = f > .02; if (!m.visible) continue; const u = m.userData, k = u.s * f * (R / .9); m.scale.setScalar(k); m.position.set(Math.cos(u.a) * u.r * R * .85, .1 + L + (1 - gx) * u.h * H * .75, Math.sin(u.a) * u.r * R * .85); } }
+      { const gx = clamp(p.gravy.x), f = p.gravy.to < .5 && p.lidS.to === 1 ? clamp(gx * (1 - gx) * 5.5) : 0; for (const m of o.foam) { m.visible = f > .02; if (!m.visible) continue; const u = m.userData, k = u.s * f * (R / .9); m.scale.setScalar(k); m.position.set(Math.cos(u.a) * u.r * R * .85, .1 + L + (1 - gx) * u.h * H * .75, Math.sin(u.a) * u.r * R * .85); } }
       if (o.cubes) o.cubes.forEach((c, i) => { const u = c.userData; c.visible = L > .1; c.position.set(u.x * rad / .7, .06 + L + Math.sin(now * 1.1 + i * 2) * .008 + wob.j * .09 * Math.cos(i * 2), u.z * rad / .7); c.rotation.set(Math.sin(now + i) * .04 + wob.j * .3, u.ry + Math.sin(now * .3 + i) * .1, .1 + wob.j * .2 * (i - 1)); });
     }
     for (const h of this.hits) if (!h.done && h.t <= now) { h.done = true; this.fx.push({ kind: 'ring', side: h.side, st: h.st, t: h.t }); this.onHit?.(h); }
@@ -231,7 +239,7 @@ export class Stage {
     if (this.hands) for (const s of ['d', 'b']) {
       const h = this.hands[s], K = h.keys; while (K.length > 1 && K[1].t <= now) K.shift(); const a = K[0], b = K[1]; let q;
       if (!b) { if (now - a.t > 2.4 && a.q !== h.home) { K.push({ t: now + .5, q: h.home }); a.t = now; } q = a.q; } else { const u = clamp((now - a.t) / Math.max(.001, b.t - a.t)), e = b.e ? easeIn(u) : ease(u); q = a.q.map((v, i) => v + (b.q[i] - v) * e); }
-      h.vis += ((this.only && this.only !== s ? 0 : 1) - h.vis) * Math.min(1, dt * 6); const vis = clamp(p.hand.x) * ease(clamp(h.vis)), g = q.slice(); if (vis < 1) { const w = 1 - vis; g[0] += w * 1.6 * (s === 'd' ? 1 : -1); g[1] += w * 1.1; g[2] += w * 4.6; } const br = Math.sin(now * 1.5 + (s === 'd' ? 0 : 1.4)) * .008; g[1] += b ? 0 : br + .008; this.setHand(h, g); h.cur = q; h.root.visible = vis > .02;
+      h.vis += ((this.only && this.only !== s ? 0 : 1) - h.vis) * Math.min(1, dt * 6); const vis = clamp(p.hand.x) * ease(clamp(h.vis)), g = q.slice(); if (vis < 1) { const w = 1 - vis; g[0] += w * 1.6 * (s === 'd' ? 1 : -1); g[1] += w * 1.1; g[2] += w * 4.6; } const br = Math.sin(now * 1.5 + (s === 'd' ? 0 : 1.4)) * .008; g[1] += b ? 0 : br + .008; if (s === 'b' && this.press) { g[1] -= this.press * .1; g[3] += this.press * .12; } this.setHand(h, g); h.cur = q; h.root.visible = vis > .02;
     }
     this.updateFx(now); this.camera();
   }

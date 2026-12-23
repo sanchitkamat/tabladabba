@@ -24,7 +24,8 @@ export class Transport {
 // Matches what the person played against what was expected.
 export class Judge {
   constructor(notes, { loose = false, auto = false } = {}) { this.n = notes.map(x => ({ ...x, need: strokes(x.sy), got: {} })); this.loose = loose; this.auto = auto; this.off = 0; this.diffs = []; this.extra = 0; this.win = Math.min(.2, (notes[0]?.d || 1) * .42); }
-  near(side, t) { let b = null, bd = 9; for (const x of this.n) { if (x.got[side] || !x.need.some(s => sideOf(s) === side)) continue; const d = Math.abs(t - x.t); if (d < bd) { bd = d; b = x; } } return b && bd <= this.win * (this.auto && !this.diffs.length ? 1.6 : 1) ? b : null; }
+  near(side, t) { let b = null, bd = 9; for (const x of this.n) { if (x.got[side] || !x.need.some(s => sideOf(s) === side)) continue; const d = Math.abs(t - x.t); if (d < bd) { bd = d; b = x; } } return b && bd <= this.winOf(b) * (this.auto && !this.diffs.length ? 1.6 : 1) ? b : null; }
+  winOf(x) { return Math.min(.2, x.d * .46); }
   hit(side, st, t) {
     t -= this.off; const x = this.near(side, t); if (!x) { this.extra++; return null; } const want = x.need.find(s => sideOf(s) === side), dt = t - x.t, right = !st || this.loose || st === want; x.got[side] = { dt, right }; this.diffs.push(dt);
     if (this.auto && x.need.length === Object.keys(x.got).length) { const m = [...this.diffs].slice(-7).sort((a, b) => a - b); this.off += m[m.length >> 1] * .5; this.off = Math.max(-.1, Math.min(.3, this.off)); this.diffs = this.diffs.map(d => d * .5); }
